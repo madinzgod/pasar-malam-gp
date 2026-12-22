@@ -152,7 +152,7 @@ function stepRace(dt) {
   const onShortcut = seg.shortcut && p.x > 1 && p.x < 1.9;
   const offroad = Math.abs(p.x) > 1 && !onShortcut;
   let top = MAX_SPEED * (0.9 + p.stats.speed * 0.016);
-  if (p.boost > 0) { top *= 1.34; p.boost -= dt; }
+  if (p.boost > 0) { top *= 1.34; p.boost = Math.max(0, p.boost - dt); }
   if (onShortcut) top *= 1.13;
   if (offroad) top = Math.min(top, MAX_SPEED * 0.38);
   if (p.spin > 0) { p.spin -= dt; top = MAX_SPEED * 0.12; }
@@ -183,8 +183,8 @@ function stepRace(dt) {
   const itemDown = input.item;
   if (itemDown && !itemWasDown && p.item) { useItem(p.item, race); p.item = null; }
   itemWasDown = itemDown;
-  if (p.payung > 0) p.payung -= dt;
-  if (p.kite > 0) p.kite -= dt;
+  if (p.payung > 0) p.payung = Math.max(0, p.payung - dt);
+  if (p.kite > 0) p.kite = Math.max(0, p.kite - dt);
   // Bombs + rival contact
   race.bombs = race.bombs.filter((b) => p.dist - b.dist < track.length);
   for (const r of race.rivals) {
