@@ -8,7 +8,7 @@ export function makeRivals(playerName, seed) {
   return names.slice(0, 11).map((name, i) => {
     const base = RACERS[i % RACERS.length];
     return { name, hue: (base.hue + i * 33) % 360, skill: 0.86 + rnd() * 0.13,
-      dist: -1400 * (i + 1) - (i % 2) * 700, lane: (i % 2 ? 0.45 : -0.45), laneTarget: 0,
+      dist: 1800 + Math.floor(i / 2) * 2600 + (i % 2) * 900, lane: (i % 2 ? 0.45 : -0.45), laneTarget: 0,
       speed: 0, spin: 0, frozen: 0, shield: false, itemTimer: 5 + rnd() * 9,
       wobble: rnd() * 9, finished: 0, lap: 1 };
   });

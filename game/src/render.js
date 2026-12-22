@@ -110,6 +110,19 @@ export function renderRace(c, race, time) {
     c.save(); c.beginPath(); c.rect(0, 0, W, seg.clip); c.clip();
     for (const sp of seg.sprites)
       decor(c, sp.kind, seg.p1.screen.x + s * sp.offset * ROAD_W * W / 2, seg.p1.screen.y, s, sp.seed);
+    if (seg.index === 3 && seg.p1.screen.w > 60) { // start/finish gantry over the line
+      const gx = seg.p1.screen.x, gy = seg.p1.screen.y, gw = seg.p1.screen.w * 1.25;
+      const gh = gw * 0.62;
+      c.strokeStyle = '#1d1d2b'; c.lineWidth = Math.max(2, gw * 0.02);
+      c.beginPath(); c.moveTo(gx - gw, gy); c.lineTo(gx - gw, gy - gh);
+      c.moveTo(gx + gw, gy); c.lineTo(gx + gw, gy - gh); c.stroke();
+      const bw = gw * 2, bh = Math.max(10, gh * 0.24), cell = bw / 16;
+      for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) {
+        c.fillStyle = (i + j) % 2 ? '#14141c' : '#f5f0e6';
+        c.fillRect(gx - gw + i * cell, gy - gh + j * bh / 2, cell, bh / 2);
+      }
+      if (gw > 150) text(c, '🏁 PASAR MALAM GP 🏁', gx, gy - gh - 12, Math.min(34, gw * 0.09), '#ffd166', 'center', 900);
+    }
     for (const box of seg.boxes) {
       if (box.taken > time) continue;
       const bx = seg.p1.screen.x + s * box.lane * ROAD_W * W / 2;
