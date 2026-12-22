@@ -1,19 +1,30 @@
 // Pasar Malam GP — race loop: physics, drift, slipstream, laps, cups, ghost.
-import { W, H, SEG_LEN, CAM_H, CAM_DEPTH, MAX_SPEED, RACERS, TRACKS, GP_POINTS, ITEMS } from './config.js';
+import { W, H, SEG_LEN, CAM_H, CAM_DEPTH, MAX_SPEED, RACERS, TRACKS, GP_POINTS, ITEMS,
+  PLAY_BUTTON, inPlayButton } from './config.js';
 import { buildTrack, findSegment } from './track.js';
 import { makeRivals, stepRival, standings } from './racers.js';
 import { rollItem, useItem } from './items.js';
 import { loadImages, renderRace, drawHud } from './render.js';
 import { drawTitle, drawSelect, drawCountdown, drawResults, drawPause } from './screens.js';
-import { initInput, input, keys } from './input.js';
+import { initInput, input, keys, pointer } from './input.js';
 import { unlockAudio, engineSound, sfx } from './audio.js';
 import { applyShot } from './shots.js';
 
 const canvas = document.getElementById('game'), c = canvas.getContext('2d');
 loadImages();
+// Storage can be blocked outright inside some iframes; progress is a
+// nicety, a blank game is not. Every read/write goes through these.
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* play on */ } },
+};
 const ui = { mode: 0, racer: 0, trackIndex: 0, gpPoints: 0, gpRace: 0,
-  unlocked: localStorage.getItem('pmgp-unlocked') === '1' };
+  unlocked: store.get('pmgp-unlocked') === '1' };
 let state = 'title', race = null, last = performance.now(), time = 0, shotMode = null;
+let stateAt = performance.now(), itemWasDown = false;
+// Every screen change stamps its time; taps in the first 350ms after a
+// transition are the tail of the previous tap, not a new command.
+function go(next) { state = next; stateAt = performance.now(); if (race) race.state = next; }
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s % 1) * 10)}`;
 
 function newRace(trackIndex) {
@@ -32,16 +43,32 @@ function newRace(trackIndex) {
   };
   race.positionZ = 0;
   if (ui.mode === 1) { // time trial ghost at your stored best-lap pace
-    const best = parseFloat(localStorage.getItem('pmgp-best-' + def.index) || '0');
+    const best = parseFloat(store.get('pmgp-best-' + def.index) || '0');
     race.ghostPace = best > 0 ? track.length / best : MAX_SPEED * 0.82;
     race.rivals = [{ name: '👻 Ghost', hue: 185, dist: 2500, lane: 0, speed: race.ghostPace,
       spin: 0, frozen: 0, shield: false, itemTimer: 1e9, wobble: 0, finished: 0, ghost: true, skill: 1 }];
   }
-  state = 'countdown';
+  go('countdown');
 }
 function startFromSelect() {
   if (ui.mode === 0) { ui.gpRace = 0; ui.gpPoints = 0; ui.trackIndex = Math.floor(ui.trackIndex / 4) * 4; }
   newRace(ui.trackIndex);
+}
+// The one confirm path every device shares: Enter, click and tap all land
+// here, so no screen can strand a mouse-only or touch-only player.
+function confirm() {
+  if (state === 'title') { sfx.click(); go('select'); }
+  else if (state === 'select') {
+    if (ui.trackIndex >= 12 && !ui.unlocked) { sfx.spin(); return; }
+    sfx.click(); startFromSelect();
+  } else if (state === 'pause') {
+    itemWasDown = input.item;   // resuming must not fire the held item
+    go(race.countdown > 0 ? 'countdown' : 'race');
+  } else if (state === 'results') {
+    if (ui.mode === 0 && ui.gpRace < 3) { ui.gpRace++; ui.trackIndex++; newRace(ui.trackIndex); }
+    else if (ui.mode === 0) { ui.unlocked = true; store.set('pmgp-unlocked', '1'); go('title'); }
+    else go('select');
+  }
 }
 initInput(canvas, (key) => {
   unlockAudio();
@@ -51,40 +78,52 @@ initInput(canvas, (key) => {
     if (key === 'ArrowDown') ui.mode = (ui.mode + 1) % 3;
     if (key === 'ArrowLeft') ui.racer = (ui.racer + RACERS.length - 1) % RACERS.length;
     if (key === 'ArrowRight') ui.racer = (ui.racer + 1) % RACERS.length;
-    if (key === 'Enter') { sfx.click(); state = 'select'; }
+    if (key === 'Enter') confirm();
   } else if (state === 'select') {
     if (key === 'ArrowLeft') ui.trackIndex = (ui.trackIndex + 15) % 16;
     if (key === 'ArrowRight') ui.trackIndex = (ui.trackIndex + 1) % 16;
     if (key === 'ArrowUp') ui.trackIndex = (ui.trackIndex + 12) % 16;
     if (key === 'ArrowDown') ui.trackIndex = (ui.trackIndex + 4) % 16;
-    if (key === 'Escape') state = 'title';
-    if (key === 'Enter') {
-      if (ui.trackIndex >= 12 && !ui.unlocked) { sfx.spin(); return; }
-      sfx.click(); startFromSelect();
-    }
+    if (key === 'Escape') go('title');
+    if (key === 'Enter') confirm();
   } else if (state === 'race' || state === 'countdown') {
-    if (key === 'p' || key === 'P' || key === 'Escape') state = 'pause';
+    if (key === 'p' || key === 'Escape') go('pause');
     if (key === 'Tab') { race.standingsPanel = !race.standingsPanel; }
   } else if (state === 'pause') {
-    if (key === 'q' || key === 'Q') { state = 'title'; race = null; }
-    else state = race.countdown > 0 ? 'countdown' : 'race';
+    if (key === 'q') { go('title'); race = null; }
+    else confirm();
   } else if (state === 'results') {
-    if (key === 'Escape') state = 'title';
-    if (key === 'Enter') {
-      if (ui.mode === 0 && ui.gpRace < 3) { ui.gpRace++; ui.trackIndex++; newRace(ui.trackIndex); }
-      else if (ui.mode === 0) { ui.unlocked = true; localStorage.setItem('pmgp-unlocked', '1'); state = 'title'; }
-      else state = 'select';
+    if (key === 'Escape') go('title');
+    if (key === 'Enter') confirm();
+  }
+}, (x, y, downX, downY) => {
+  unlockAudio();
+  if (shotMode) return;
+  // One tap, one screen: ignore the tail of the tap that got us here.
+  if (performance.now() - stateAt < 350) return;
+  if (state === 'title') {
+    // PLAY only counts when the press both began and ended on the button.
+    if (inPlayButton(x, y) && inPlayButton(downX, downY)) confirm();
+  } else if (state === 'select') {
+    // Clicking a track card races that track; clicking elsewhere is Enter.
+    const ci = Math.floor((x - 34) / 312), ti = Math.floor((y - 196) / 92);
+    if (ci >= 0 && ci < 4 && ti >= 0 && ti < 4
+        && x >= 34 + ci * 312 + 12 && x <= 34 + ci * 312 + 280
+        && y >= 196 + ti * 92 && y <= 196 + ti * 92 + 80) {
+      ui.trackIndex = ci * 4 + ti;
     }
+    confirm();
+  } else if (state === 'results' || state === 'pause') {
+    confirm();
   }
 });
-let itemWasDown = false;
 function stepRace(dt) {
   const p = race.player, track = race.track;
   if (race.countdown > 0) {
     const before = Math.ceil(race.countdown);
     race.countdown -= dt;
     if (Math.ceil(race.countdown) !== before) sfx.count(race.countdown <= 0);
-    if (race.countdown <= 0) { state = 'race'; race.log('🏁 GO! First to cross the line wins the fair!'); }
+    if (race.countdown <= 0) { go('race'); race.log('🏁 GO! First to cross the line wins the fair!'); }
     race.position = standings(race).findIndex((s) => s.you) + 1;
     race.standingsNow = standings(race);
     return;
@@ -162,6 +201,8 @@ function stepRace(dt) {
   // Laps and finish
   const lapNow = Math.floor(p.dist / track.length) + 1;
   if (lapNow > p.lap && lapNow <= track.def.laps) {
+    // Fresh item boxes every lap, not just when their 6s timer expires.
+    for (const seg2 of track.segments) for (const box of seg2.boxes) box.taken = 0;
     const lapTime = race.raceTime - race.lapStart; race.lapStart = race.raceTime;
     if (lapTime < race.bestLap) { race.bestLap = lapTime; race.bestLapText = fmt(lapTime); }
     sfx.lap(); race.log(lapNow === track.def.laps ? '🏁 FINAL LAP!' : `Lap ${lapNow} — ${fmt(lapTime)}`);
@@ -174,18 +215,21 @@ function stepRace(dt) {
     p.finished = race.raceTime;
     const lapTime = race.raceTime - race.lapStart;
     if (lapTime < race.bestLap) { race.bestLap = lapTime; race.bestLapText = fmt(lapTime); }
-    if (ui.mode === 1) { const prev = parseFloat(localStorage.getItem('pmgp-best-' + track.def.index) || '0');
-      if (!prev || race.bestLap < prev) localStorage.setItem('pmgp-best-' + track.def.index, String(race.bestLap)); }
+    if (ui.mode === 1) { const prev = parseFloat(store.get('pmgp-best-' + track.def.index) || '0');
+      if (!prev || race.bestLap < prev) store.set('pmgp-best-' + track.def.index, String(race.bestLap)); }
     race.finalStandings = standings(race);
     race.finalPosition = race.finalStandings.findIndex((s) => s.you) + 1;
     if (ui.mode === 0) ui.gpPoints += GP_POINTS[race.finalPosition - 1];
-    sfx.win(); state = 'results';
+    sfx.win(); go('results');
   }
   void prevDist;
 }
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!shotMode) time += dt;
+  if (race) race.state = state;
+  // Pointer cursor only where a click does something special: PLAY.
+  canvas.style.cursor = state === 'title' && inPlayButton(pointer.x, pointer.y) ? 'pointer' : '';
   if (state === 'title') drawTitle(c, ui, time);
   else if (state === 'select') drawSelect(c, ui);
   else if (race) {
@@ -212,5 +256,5 @@ if (shot) {
   setTimeout(waitArt, 350);
 }
 window.__pmgp = { get state() { return state; }, get race() { return race; }, ui, newRace,
-  setState: (s) => { state = s; }, ITEMS };
+  setState: (s) => { state = s; }, ITEMS, playButton: PLAY_BUTTON };
 requestAnimationFrame(frame);

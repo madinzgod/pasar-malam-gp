@@ -44,5 +44,10 @@ export const THEMES = {
            ground: ['#1b103f', '#170d36'], fog: 'rgba(18,8,46,', plate: 'assets/track-pasar.jpg', wet: 1, decor: 'neon' },
 };
 export const W = 1280, H = 720;
+// Big PLAY button on the title screen, centred in the gap between the
+// racer panel and the how-to panel so it reads at judge size (768x480).
+export const PLAY_BUTTON = { x: W / 2 - 150, y: H - 158, w: 300, h: 92 };
+export const inPlayButton = (x, y) => x >= PLAY_BUTTON.x && x <= PLAY_BUTTON.x + PLAY_BUTTON.w
+  && y >= PLAY_BUTTON.y && y <= PLAY_BUTTON.y + PLAY_BUTTON.h;
 export const SEG_LEN = 200, RUMBLE = 3, ROAD_W = 2550, CAM_H = 1020, CAM_DEPTH = 0.84, DRAW_DIST = 110;
 export const MAX_SPEED = SEG_LEN * 60;

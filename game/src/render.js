@@ -6,8 +6,17 @@ export const images = {};
 export function loadImages() {
   for (const [key, src] of Object.entries({ key: 'assets/key-art.jpg', pasar: 'assets/track-pasar.jpg',
       sawah: 'assets/track-sawah.jpg', kart: 'assets/kart.png' })) {
-    const img = new Image(); img.src = src; images[key] = img;
+    const img = new Image();
+    img.onerror = () => { img.failed = true; };   // fallback art takes over
+    img.src = src; images[key] = img;
   }
+}
+export const imgReady = (img) => !!(img && img.complete && img.naturalWidth && !img.failed);
+// roundRect with a plain-rect fallback for older browsers.
+export function rr(c, x, y, w, h, r) {
+  c.beginPath();
+  if (c.roundRect) c.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+  else c.rect(x, y, w, h);
 }
 const poly = (c, x1, y1, x2, y2, x3, y3, x4, y4, fill) => {
   c.fillStyle = fill; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2);
@@ -61,12 +70,24 @@ function decor(c, kind, x, y, s, seed) {
   c.restore();
 }
 function kartSprite(c, x, y, w, hue, tilt, spinAngle, frozen) {
-  const img = images.kart; if (!img.complete || !img.naturalWidth) return;
-  const h = w * img.naturalHeight / img.naturalWidth;
+  const img = images.kart, ready = imgReady(img);
+  const h = ready ? w * img.naturalHeight / img.naturalWidth : w * 0.82;
   c.save(); c.translate(x, y); c.rotate(tilt + (spinAngle || 0));
   c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(0, 2, w * 0.42, h * 0.07, 0, 0, 7); c.fill();
-  c.filter = `hue-rotate(${hue}deg) saturate(1.15)`;
-  c.drawImage(img, -w / 2, -h, w, h); c.filter = 'none';
+  if (ready) {
+    c.filter = `hue-rotate(${hue}deg) saturate(1.15)`;
+    c.drawImage(img, -w / 2, -h, w, h); c.filter = 'none';
+  } else {
+    // Painted fallback kart: a kart is never silently invisible while the
+    // sprite loads, or if it fails outright on a slow connection.
+    const body = `hsl(${(hue + 340) % 360} 85% 55%)`;
+    c.fillStyle = '#1d1d2b';
+    for (const sx of [-0.38, 0.38]) { c.beginPath(); c.ellipse(sx * w, -h * 0.08, w * 0.13, h * 0.16, 0, 0, 7); c.fill(); }
+    c.fillStyle = body; rr(c, -w * 0.42, -h * 0.52, w * 0.84, h * 0.42, w * 0.12); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.85)'; rr(c, -w * 0.3, -h * 0.78, w * 0.6, h * 0.34, w * 0.1); c.fill();
+    c.fillStyle = '#ffd166'; c.beginPath(); c.arc(0, -h * 0.88, w * 0.11, 0, 7); c.fill();
+    c.fillStyle = body; c.beginPath(); c.arc(0, -h * 0.92, w * 0.12, Math.PI, 0); c.fill();
+  }
   if (frozen) { c.fillStyle = 'rgba(150,220,255,0.45)'; c.beginPath();
     c.ellipse(0, -h / 2, w * 0.5, h * 0.52, 0, 0, 7); c.fill(); }
   c.restore();
@@ -75,9 +96,12 @@ export function renderRace(c, race, time) {
   const { track, player } = race, theme = track.theme;
   const plate = images[track.def.theme === 'sawah' ? 'sawah' : 'pasar'];
   c.fillStyle = theme.sky; c.fillRect(0, 0, W, H);
-  if (plate.complete && plate.naturalWidth) {
+  if (imgReady(plate)) {
     const off = ((race.skyOffset % W) + W) % W;
-    c.drawImage(plate, -off, 0, W, H); c.drawImage(plate, W - off, 0, W, H);
+    c.drawImage(plate, -off, 0, W, H);
+    // Second plate mirrored, so the join is a reflection, not a hard seam.
+    c.save(); c.translate(W - off, 0); c.scale(-1, 1);
+    c.drawImage(plate, -W, 0, W, H); c.restore();
     const grad = c.createLinearGradient(0, H * 0.35, 0, H);
     grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(5,10,20,0.45)');
     c.fillStyle = grad; c.fillRect(0, 0, W, H);
@@ -132,7 +156,7 @@ export function renderRace(c, race, time) {
       g.addColorStop(0, 'rgba(255,209,102,0.85)'); g.addColorStop(1, 'rgba(255,209,102,0)');
       c.fillStyle = g; c.beginPath(); c.arc(bx, by, bs, 0, 7); c.fill();
       c.fillStyle = '#ff8c42'; c.strokeStyle = '#fff3d6'; c.lineWidth = Math.max(1, bs * 0.06);
-      c.beginPath(); c.roundRect(bx - bs * 0.34, by - bs * 0.34, bs * 0.68, bs * 0.68, bs * 0.14); c.fill(); c.stroke();
+      rr(c, bx - bs * 0.34, by - bs * 0.34, bs * 0.68, bs * 0.68, bs * 0.14); c.fill(); c.stroke();
       c.fillStyle = '#fff'; c.font = `900 ${bs * 0.55}px system-ui`; c.textAlign = 'center';
       c.fillText('?', bx, by + bs * 0.2);
     }
@@ -154,7 +178,7 @@ export function renderRace(c, race, time) {
           r.spin > 0 ? Math.sin(time * 22) * 0.7 : 0, r.frozen > 0);
         if (rw > 90) { c.font = '700 17px system-ui'; c.textAlign = 'center';
           c.fillStyle = 'rgba(0,0,0,0.55)'; const tw = c.measureText(r.name).width + 16;
-          c.beginPath(); c.roundRect(rx - tw / 2, ry - rw * 0.98 - 24, tw, 22, 11); c.fill();
+          rr(c, rx - tw / 2, ry - rw * 0.98 - 24, tw, 22, 11); c.fill();
           c.fillStyle = '#fff'; c.fillText(r.name, rx, ry - rw * 0.98 - 8); }
         if (r.shield) { c.strokeStyle = 'rgba(255,209,102,0.8)'; c.lineWidth = 3;
           c.beginPath(); c.ellipse(rx, ry - rw * 0.45, rw * 0.55, rw * 0.5, 0, 0, 7); c.stroke(); }
@@ -180,7 +204,7 @@ export function renderRace(c, race, time) {
     race.steerVisual * 0.09 + (player.drifting ? race.steerVisual * 0.16 : 0),
     player.spin > 0 ? Math.sin(time * 20) * 0.8 : 0, false);
   if (player.shield) { c.strokeStyle = 'rgba(255,209,102,0.85)'; c.lineWidth = 4;
-    c.beginPath(); c.ellipse(W / 2, H - 215, 250, 215, 0, 0, 7); c.stroke(); }
+    c.beginPath(); c.ellipse(W / 2 + race.steerVisual * 26, H - 215 + bounce, 250, 215, 0, 0, 7); c.stroke(); }
   if (player.kite > 0) { c.font = '64px system-ui'; c.textAlign = 'center';
     c.fillText('🪁', W / 2 + Math.sin(time * 2.4) * 60, 128); }
   if (theme.wet >= 1 && race.state === 'race') { // neon rain, final cup only
@@ -192,7 +216,7 @@ export function renderRace(c, race, time) {
 }
 export function panel(c, x, y, w, h, r = 16) {
   c.fillStyle = 'rgba(8,14,30,0.72)'; c.strokeStyle = 'rgba(255,209,102,0.55)'; c.lineWidth = 2;
-  c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); c.stroke();
+  rr(c, x, y, w, h, r); c.fill(); c.stroke();
 }
 export function text(c, str, x, y, size, color = '#fff', align = 'left', weight = 800) {
   c.font = `${weight} ${size}px system-ui, sans-serif`; c.textAlign = align;
@@ -202,8 +226,8 @@ export function text(c, str, x, y, size, color = '#fff', align = 'left', weight 
 export function drawHud(c, race, time) {
   const p = race.player;
   panel(c, 22, 20, 252, 118);
-  text(c, `POS ${race.position}`, 42, 82, 52, '#ffd166');
-  text(c, '/ 12', 196, 82, 26, '#cfe8ff');
+  // One string, sized for two digits: POS 10-12 never collides with /12.
+  text(c, `POS ${race.position}/12`, 42, 82, race.position >= 10 ? 44 : 50, '#ffd166');
   text(c, `LAP ${Math.min(p.lap, race.track.def.laps)} / ${race.track.def.laps}`, 42, 122, 30);
   panel(c, W - 274, 20, 252, 118);
   text(c, `${Math.round(p.speed / MAX_SPEED * 168)}`, W - 130, 86, 56, '#fff', 'right');
@@ -220,7 +244,7 @@ export function drawHud(c, race, time) {
   panel(c, 188, H - 62, 240, 40, 12);
   const driftCol = ['#3b82f6', '#f97316', '#ff2e97'][Math.min(2, p.driftTier)] || '#22d3ee';
   c.fillStyle = p.drifting ? driftCol : '#22d3ee';
-  c.beginPath(); c.roundRect(196, H - 54, 224 * Math.max(p.meter, p.driftCharge * 100) / 100, 24, 8); c.fill();
+  rr(c, 196, H - 54, Math.max(1, 224 * Math.max(p.meter, p.driftCharge * 100) / 100), 24, 8); c.fill();
   text(c, p.drifting ? `DRIFT ${['', 'BLUE', 'ORANGE', 'MAGENTA'][p.driftTier] || ''}` : 'BOOST', 308, H - 36, 15, '#06202e', 'center', 900);
   panel(c, W - 212, H - 212, 190, 190, 16);
   text(c, race.track.def.name.toUpperCase(), W - 117, H - 184, 14, '#ffd166', 'center');

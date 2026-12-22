@@ -1,11 +1,33 @@
 // Screens over the painted art: title, cup/track select, results, podium.
-import { W, H, CUPS, TRACKS, RACERS, ITEMS, GP_POINTS } from './config.js';
-import { images, panel, text } from './render.js';
+import { W, H, CUPS, TRACKS, RACERS, ITEMS, GP_POINTS, PLAY_BUTTON, inPlayButton } from './config.js';
+import { images, imgReady, panel, rr, text } from './render.js';
+import { pointer } from './input.js';
 
 function fullPlate(c, key) {
   const img = images[key];
   c.fillStyle = '#0b2a3d'; c.fillRect(0, 0, W, H);
-  if (img.complete && img.naturalWidth) c.drawImage(img, 0, 0, W, H);
+  if (imgReady(img)) c.drawImage(img, 0, 0, W, H);
+  else {
+    // Painted fallback fairground while art loads, or if it never arrives:
+    // lantern strings over a dusk gradient, never a blank screen.
+    const sky = c.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#123c5c'); sky.addColorStop(0.6, '#0b2a3d'); sky.addColorStop(1, '#07182b');
+    c.fillStyle = sky; c.fillRect(0, 0, W, H);
+    const cols = ['#ff5964', '#ffd166', '#22d3ee', '#ff2e97', '#7CFC9A'];
+    for (let row = 0; row < 4; row++) {
+      c.strokeStyle = 'rgba(10,16,30,0.8)'; c.lineWidth = 3; c.beginPath();
+      for (let x = 0; x <= W; x += 40) {
+        const y = 40 + row * 150 + Math.sin(x / W * Math.PI) * 46;
+        if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.stroke();
+      for (let i = 0; i < 16; i++) {
+        const x = 40 + i * 80, y = 46 + row * 150 + Math.sin(x / W * Math.PI) * 46;
+        c.fillStyle = cols[(i + row) % cols.length];
+        c.beginPath(); c.ellipse(x, y + 16, 13, 18, 0, 0, 7); c.fill();
+      }
+    }
+  }
   const g = c.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, 'rgba(4,10,24,0.42)'); g.addColorStop(0.55, 'rgba(4,10,24,0.05)');
   g.addColorStop(1, 'rgba(4,10,24,0.72)');
@@ -23,7 +45,7 @@ export function drawTitle(c, ui, time) {
     const y = 356 + i * 66, sel = ui.mode === i;
     panel(c, W / 2 - 330, y, 660, 54, 16);
     if (sel) { c.strokeStyle = '#ffd166'; c.lineWidth = 4;
-      c.beginPath(); c.roundRect(W / 2 - 330, y, 660, 54, 16); c.stroke(); }
+      rr(c, W / 2 - 330, y, 660, 54, 16); c.stroke(); }
     text(c, `${sel ? '▶ ' : ''}${m}`, W / 2, y + 37, 25, sel ? '#ffd166' : '#e8f4ff', 'center');
   });
   const r = RACERS[ui.racer];
@@ -38,8 +60,41 @@ export function drawTitle(c, ui, time) {
   panel(c, W - 496, H - 158, 470, 132);
   text(c, 'HOW TO RACE', W - 474, H - 112, 22, '#ffd166');
   text(c, '↑ gas · ↓ brake · ←→ steer · SHIFT drift', W - 474, H - 80, 20, '#e8f4ff', 'left', 600);
-  text(c, 'SPACE item · ENTER start · touch works too', W - 474, H - 50, 20, '#e8f4ff', 'left', 600);
-  if (Math.sin(time * 4) > -0.2) text(c, 'PRESS ENTER TO RACE', W / 2, H - 176, 30, '#fff', 'center', 900);
+  text(c, 'SPACE item · click PLAY or press ENTER', W - 474, H - 50, 20, '#e8f4ff', 'left', 600);
+  drawPlayButton(c, time);
+}
+// The big neon PLAY sign: lantern-pink to marigold gradient, gold rim,
+// pulsing glow so the eye lands on it first on the cover shot.
+export function drawPlayButton(c, time) {
+  const b = PLAY_BUTTON, hover = inPlayButton(pointer.x, pointer.y);
+  const pressed = hover && pointer.down;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+  const grow = pressed ? -3 : hover ? 5 : pulse * 2;
+  const x = b.x - grow, y = b.y - grow, w = b.w + grow * 2, h = b.h + grow * 2;
+  c.save();
+  c.shadowColor = hover ? 'rgba(255,209,102,0.95)' : 'rgba(255,46,151,0.75)';
+  c.shadowBlur = hover ? 34 : 18 + pulse * 14;
+  const g = c.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, hover ? '#ff5fa8' : '#ff2e97');
+  g.addColorStop(0.55, '#ff5964');
+  g.addColorStop(1, hover ? '#ffb84d' : '#f4845f');
+  c.fillStyle = g;
+  rr(c, x, y, w, h, 24); c.fill();
+  c.shadowBlur = 0;
+  c.strokeStyle = '#ffd166'; c.lineWidth = hover ? 6 : 4;
+  rr(c, x, y, w, h, 24); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 2;
+  rr(c, x + 7, y + 7, w - 14, h - 14, 18); c.stroke();
+  // Lantern bulbs along the rim, alternating gold and cyan like the stalls.
+  for (let i = 0; i < 9; i++) {
+    const lx = x + 26 + i * (w - 52) / 8;
+    c.fillStyle = (i + Math.floor(time * 2)) % 2 ? '#ffd166' : '#22d3ee';
+    c.beginPath(); c.arc(lx, y + 3, 5, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(lx, y + h - 3, 5, 0, Math.PI * 2); c.fill();
+  }
+  text(c, '▶ PLAY', W / 2, y + 56 + (pressed ? 3 : 0), 48, '#ffffff', 'center', 900);
+  text(c, 'click · tap · Enter', W / 2, y + 82 + (pressed ? 3 : 0), 17, '#fff3d6', 'center', 700);
+  c.restore();
 }
 export function drawSelect(c, ui) {
   fullPlate(c, ui.trackIndex < 8 && ui.trackIndex >= 4 ? 'sawah' : 'pasar');
@@ -53,7 +108,7 @@ export function drawSelect(c, ui) {
       const idx = ci * 4 + ti, y = 196 + ti * 92, sel = ui.trackIndex === idx;
       const locked = ci === 3 && !ui.unlocked;
       if (sel) { c.fillStyle = 'rgba(255,209,102,0.28)';
-        c.beginPath(); c.roundRect(x + 12, y, 268, 80, 14); c.fill();
+        rr(c, x + 12, y, 268, 80, 14); c.fill();
         c.strokeStyle = '#ffd166'; c.lineWidth = 3; c.stroke(); }
       text(c, locked ? '🔒 ' + name : name, x + 146, y + 36, 21, locked ? '#7d93a8' : '#fff', 'center');
       text(c, `3 laps · 12 racers · ${cup.weather}`, x + 146, y + 64, 15, '#cfe8ff', 'center', 600);
@@ -67,7 +122,7 @@ export function drawSelect(c, ui) {
   text(c, 'ITEMS ON TRACK', 842, 630, 19, '#ff2e97');
   c.font = '30px system-ui'; c.textAlign = 'left';
   c.fillText(ITEMS.map((i) => i.icon).join(' '), 842, 676);
-  text(c, 'ENTER — to the grid', W / 2, H - 8, 20, '#fff', 'center');
+  text(c, 'CLICK a track or press ENTER — to the grid', W / 2, H - 8, 20, '#fff', 'center');
 }
 export function drawCountdown(c, race) {
   const n = Math.ceil(race.countdown);
@@ -87,14 +142,14 @@ export function drawResults(c, race, ui) {
   race.finalStandings.forEach((s, i) => {
     const y = 214 + i * 34;
     if (s.you) { c.fillStyle = 'rgba(34,211,238,0.25)';
-      c.beginPath(); c.roundRect(W / 2 - 344, y - 26, 688, 32, 10); c.fill(); }
+      rr(c, W / 2 - 344, y - 26, 688, 32, 10); c.fill(); }
     text(c, `${i + 1}.`, W / 2 - 320, y, 23, '#ffd166');
     text(c, s.name + (s.you ? ' (YOU)' : ''), W / 2 - 268, y, 23, s.you ? '#22d3ee' : '#fff', 'left', s.you ? 900 : 600);
     text(c, ui.mode === 0 ? `+${GP_POINTS[i]} pts` : '', W / 2 + 320, y, 22, '#cfe8ff', 'right');
   });
   if (ui.mode === 0) text(c, `Grand Prix points so far: ${ui.gpPoints} — ${ui.gpRace < 3 ? 'next track in the cup' : 'cup complete!'}`,
     W / 2, H - 86, 26, '#ffd166', 'center');
-  text(c, 'ENTER — continue · ESC — title', W / 2, H - 44, 24, '#fff', 'center');
+  text(c, 'CLICK or ENTER — continue · ESC — title', W / 2, H - 44, 24, '#fff', 'center');
 }
 export function drawPause(c) {
   c.fillStyle = 'rgba(4,10,24,0.66)'; c.fillRect(0, 0, W, H);
@@ -102,6 +157,6 @@ export function drawPause(c) {
   text(c, 'PAUSED — warung break', W / 2, 258, 40, '#ffd166', 'center', 900);
   ['↑ gas · ↓ brake/reverse · ←→ steer', 'SHIFT + steer = drift, release for boost',
    'SPACE = use item · drive through ? boxes', 'Alley shortcut glows on the right shoulder',
-   'P / ESC resume · Q quit to title'].forEach((line, i) =>
+   'CLICK or P / ESC resume · Q quit to title'].forEach((line, i) =>
     text(c, line, W / 2, 318 + i * 42, 23, '#e8f4ff', 'center', 600));
 }

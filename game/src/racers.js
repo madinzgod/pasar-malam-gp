@@ -17,7 +17,8 @@ export function makeRivals(playerName, seed) {
 // pack stretches and compresses so first place is never a parade.
 export function stepRival(r, dt, race) {
   const track = race.track;
-  if (r.finished) { r.speed *= 0.99; r.dist += r.speed * dt; return; }
+  // Finished rivals coast down by time, not by frame count (120Hz-safe).
+  if (r.finished) { r.speed *= Math.pow(0.99, dt * 60); r.dist += r.speed * dt; return; }
   if (r.spin > 0 || r.frozen > 0) {
     r.spin = Math.max(0, r.spin - dt); r.frozen = Math.max(0, r.frozen - dt);
     r.speed = Math.max(0, r.speed - MAX_SPEED * 1.6 * dt); r.dist += r.speed * dt; return;
@@ -38,7 +39,8 @@ export function stepRival(r, dt, race) {
     r.itemTimer = 7 + Math.random() * 9;
     const roll = Math.random();
     if (roll < 0.3) r.boostFx = 1.6, r.speed = Math.min(MAX_SPEED * 1.12, r.speed * 1.18);
-    else if (roll < 0.42 && race.player.dist > r.dist && race.player.dist - r.dist < 30000 && !race.player.shield)
+    // The skewer flies even into a shield: hitPlayer spends the shield.
+    else if (roll < 0.42 && race.player.dist > r.dist && race.player.dist - r.dist < 30000)
       race.hitPlayer(`${r.name}'s sate skewer`);
     else if (roll < 0.5) r.shield = true;
   }

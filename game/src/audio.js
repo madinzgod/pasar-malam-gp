@@ -1,7 +1,7 @@
 // Procedural fairground audio: engine hum, boost whoosh, gamelan-ish jingles.
 let ctx = null, engine = null, engineGain = null;
 export function unlockAudio() {
-  if (ctx) { ctx.resume(); return; }
+  if (ctx) { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); return; }
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     engine = ctx.createOscillator(); engine.type = 'sawtooth'; engine.frequency.value = 60;
@@ -11,16 +11,18 @@ export function unlockAudio() {
   } catch { /* silent fairground is fine */ }
 }
 export function engineSound(speedRatio, boosting) {
-  if (!ctx) return;
+  if (!ctx || !engine || !engineGain) return;
   engine.frequency.value = 55 + speedRatio * 165 + (boosting ? 40 : 0);
   engineGain.gain.value = 0.015 + speedRatio * 0.03;
 }
 function tone(freq, dur, type = 'triangle', vol = 0.12, when = 0) {
   if (!ctx) return;
-  const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + when;
-  o.type = type; o.frequency.value = freq;
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur);
+  try {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + when;
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur);
+  } catch { /* a closed context stays silent, never breaks the race */ }
 }
 export const sfx = {
   item() { [660, 880, 1320].forEach((f, i) => tone(f, 0.16, 'triangle', 0.1, i * 0.07)); },
