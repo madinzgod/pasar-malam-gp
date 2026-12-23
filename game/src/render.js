@@ -127,6 +127,13 @@ export function renderRace(c, race, time) {
     const grad = c.createLinearGradient(0, H * 0.35, 0, H);
     grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(5,10,20,0.45)');
     c.fillStyle = grad; c.fillRect(0, 0, W, H);
+    // Warm horizon haze where plate meets road: hides the hard seam
+    // line and sells lantern light spilling over the asphalt.
+    const haze = c.createLinearGradient(0, H * 0.46, 0, H * 0.68);
+    haze.addColorStop(0, 'rgba(255,170,80,0)');
+    haze.addColorStop(0.55, 'rgba(255,170,80,0.16)');
+    haze.addColorStop(1, 'rgba(255,170,80,0)');
+    c.fillStyle = haze; c.fillRect(0, H * 0.46, W, H * 0.22);
   }
   const base = findSegment(track, race.positionZ);
   const basePct = (race.positionZ % SEG_LEN) / SEG_LEN;
@@ -157,12 +164,18 @@ export function renderRace(c, race, time) {
     for (const sp of seg.sprites)
       decor(c, sp.kind, seg.p1.screen.x + s * sp.offset * ROAD_W * W / 2, seg.p1.screen.y, s, sp.seed);
     if (seg.index === 3 && seg.p1.screen.w > 60) { // start/finish gantry over the line
-      const gx = seg.p1.screen.x, gy = seg.p1.screen.y, gw = seg.p1.screen.w * 1.25;
-      const gh = gw * 0.62;
-      c.strokeStyle = '#1d1d2b'; c.lineWidth = Math.max(5, gw * 0.035);
+      const gx = seg.p1.screen.x, gy = seg.p1.screen.y, gw = seg.p1.screen.w * 1.18;
+      const gh = gw * 0.98;
+      c.strokeStyle = '#241a30'; c.lineWidth = Math.max(5, gw * 0.03);
       c.beginPath(); c.moveTo(gx - gw, gy); c.lineTo(gx - gw, gy - gh);
       c.moveTo(gx + gw, gy); c.lineTo(gx + gw, gy - gh); c.stroke();
-      const bw = gw * 2, bh = Math.max(10, gh * 0.24), cell = bw / 16;
+      // Lantern dots up both posts so the gantry reads as pasar malam,
+      // not a floating checkered bar.
+      for (let i = 1; i <= 4; i++) for (const sx of [-1, 1]) {
+        c.fillStyle = i % 2 ? '#ff5d8f' : '#ffd166';
+        c.beginPath(); c.arc(gx + sx * gw, gy - gh * i / 4.6, Math.max(3, gw * 0.022), 0, 7); c.fill();
+      }
+      const bw = gw * 2, bh = Math.max(8, gh * 0.13), cell = bw / 16;
       for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) {
         c.fillStyle = (i + j) % 2 ? '#14141c' : '#f5f0e6';
         c.fillRect(gx - gw + i * cell, gy - gh + j * bh / 2, cell, bh / 2);
