@@ -207,11 +207,11 @@ export function renderRace(c, race, time) {
       const rx = seg.p1.screen.x + (seg.p2.screen.x - seg.p1.screen.x) * pct
         + s * r.lane * ROAD_W * W / 2;
       const ry = seg.p1.screen.y + (seg.p2.screen.y - seg.p1.screen.y) * pct;
-      const rw = s * 1320 * W / 2;
+      const rw = s * 1380 * W / 2;
       if (rw > 14) {
         kartSprite(c, rx, ry, rw, r.hue, Math.sin(time * 9 + r.wobble) * 0.02,
           r.spin > 0 ? Math.sin(time * 22) * 0.7 : 0, r.frozen > 0);
-        if (rw > 90) { c.font = '700 17px system-ui'; c.textAlign = 'center';
+        if (rw > 64) { c.font = '700 17px system-ui'; c.textAlign = 'center';
           c.fillStyle = 'rgba(0,0,0,0.55)'; const tw = c.measureText(r.name).width + 16;
           rr(c, rx - tw / 2, ry - rw * 0.98 - 24, tw, 22, 11); c.fill();
           c.fillStyle = '#fff'; c.fillText(r.name, rx, ry - rw * 0.98 - 8); }
@@ -225,7 +225,7 @@ export function renderRace(c, race, time) {
   }
   // Player kart: big, bottom-centre, leaning with steering and drift.
   const bounce = Math.sin(time * 26) * (player.speed / MAX_SPEED) * 3;
-  const pw = 302 + (player.boost > 0 ? 20 : 0);
+  const pw = 264 + (player.boost > 0 ? 18 : 0);
   if (player.boost > 0 || player.drifting) { // speed lines sell the pace
     c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 3; c.beginPath();
     for (let i = 0; i < 14; i++) {
