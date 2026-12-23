@@ -23,12 +23,34 @@ const poly = (c, x1, y1, x2, y2, x3, y3, x4, y4, fill) => {
   c.lineTo(x3, y3); c.lineTo(x4, y4); c.closePath(); c.fill();
 };
 function segment(c, x, y, w, x2, y2, w2, theme, color, startLine, shortcut) {
-  const r1 = w / 9, r2 = w2 / 9, l1 = w / 32, l2 = w2 / 32;
-  c.fillStyle = theme.ground[color]; c.fillRect(0, y2, W, y - y2);
+  const r1 = w / 15, r2 = w2 / 15, l1 = Math.min(w / 32, w * 0.013), l2 = Math.min(w2 / 32, w2 * 0.013);
+  // Shoulders are translucent so the painted market/terraces show through
+  // at the sides instead of a flat slab swallowing the lower half.
+  c.globalAlpha = 0.62; c.fillStyle = theme.ground[color]; c.fillRect(0, y2, W, y - y2);
+  c.globalAlpha = 1;
   poly(c, x - w - r1, y, x - w, y, x2 - w2, y2, x2 - w2 - r2, y2, theme.rumble[color]);
   poly(c, x + w + r1, y, x + w, y, x2 + w2, y2, x2 + w2 + r2, y2, theme.rumble[color]);
-  poly(c, x - w, y, x + w, y, x2 + w2, y2, x2 - w2, y2,
-    startLine ? (color ? '#14141c' : '#f5f0e6') : theme.road[color]);
+  poly(c, x - w, y, x + w, y, x2 + w2, y2, x2 - w2, y2, theme.road[color]);
+  if (startLine) { // real checkered paint across the asphalt, 8 cells
+    for (let i = 0; i < 8; i++) {
+      const a = -1 + i * 0.25, b = a + 0.25;
+      poly(c, x + a * w, y, x + b * w, y, x2 + b * w2, y2, x2 + a * w2, y2,
+        (i + color) % 2 ? '#14141c' : '#f5f0e6');
+    }
+  }
+  // Neon edge glow + wet lantern reflections streaking down the asphalt.
+  const glow = 'rgba(34,211,238,0.55)';
+  poly(c, x - w, y, x - w + Math.min(l1 * 1.6, w * 0.035), y, x2 - w2 + Math.min(l2 * 1.6, w2 * 0.035), y2, x2 - w2, y2, glow);
+  poly(c, x + w - Math.min(l1 * 1.6, w * 0.035), y, x + w, y, x2 + w2, y2, x2 + w2 - Math.min(l2 * 1.6, w2 * 0.035), y2, glow);
+  if (theme.wet > 0 && !startLine) {
+    const cols = ['rgba(255,89,100,', 'rgba(255,209,102,', 'rgba(34,211,238,', 'rgba(255,46,151,'];
+    for (let i = 0; i < 4; i++) {
+      const off = -0.72 + i * 0.48, sw = 0.09 + (i % 2) * 0.05;
+      poly(c, x + (off - sw) * w, y, x + (off + sw) * w, y,
+        x2 + (off + sw) * w2, y2, x2 + (off - sw) * w2,
+        cols[(i + color) % 4] + (0.018 * theme.wet) + ')');
+    }
+  }
   if (shortcut) poly(c, x + w, y, x + w * 1.85, y, x2 + w2 * 1.85, y2, x2 + w2, y2,
     color ? '#5c4a2d' : '#665233');
   if (color && !startLine) {
@@ -137,7 +159,7 @@ export function renderRace(c, race, time) {
     if (seg.index === 3 && seg.p1.screen.w > 60) { // start/finish gantry over the line
       const gx = seg.p1.screen.x, gy = seg.p1.screen.y, gw = seg.p1.screen.w * 1.25;
       const gh = gw * 0.62;
-      c.strokeStyle = '#1d1d2b'; c.lineWidth = Math.max(2, gw * 0.02);
+      c.strokeStyle = '#1d1d2b'; c.lineWidth = Math.max(5, gw * 0.035);
       c.beginPath(); c.moveTo(gx - gw, gy); c.lineTo(gx - gw, gy - gh);
       c.moveTo(gx + gw, gy); c.lineTo(gx + gw, gy - gh); c.stroke();
       const bw = gw * 2, bh = Math.max(10, gh * 0.24), cell = bw / 16;
@@ -150,7 +172,7 @@ export function renderRace(c, race, time) {
     for (const box of seg.boxes) {
       if (box.taken > time) continue;
       const bx = seg.p1.screen.x + s * box.lane * ROAD_W * W / 2;
-      const bs = Math.max(3, s * 640 * W / 2), bob = Math.sin(time * 3 + seg.index) * bs * 0.12;
+      const bs = Math.min(88, Math.max(3, s * 640 * W / 2)), bob = Math.sin(time * 3 + seg.index) * bs * 0.12;
       const by = seg.p1.screen.y - bs * 0.9 + bob;
       const g = c.createRadialGradient(bx, by, 0, bx, by, bs);
       g.addColorStop(0, 'rgba(255,209,102,0.85)'); g.addColorStop(1, 'rgba(255,209,102,0)');
@@ -172,7 +194,7 @@ export function renderRace(c, race, time) {
       const rx = seg.p1.screen.x + (seg.p2.screen.x - seg.p1.screen.x) * pct
         + s * r.lane * ROAD_W * W / 2;
       const ry = seg.p1.screen.y + (seg.p2.screen.y - seg.p1.screen.y) * pct;
-      const rw = s * 1780 * W / 2;
+      const rw = s * 1320 * W / 2;
       if (rw > 14) {
         kartSprite(c, rx, ry, rw, r.hue, Math.sin(time * 9 + r.wobble) * 0.02,
           r.spin > 0 ? Math.sin(time * 22) * 0.7 : 0, r.frozen > 0);
@@ -190,7 +212,27 @@ export function renderRace(c, race, time) {
   }
   // Player kart: big, bottom-centre, leaning with steering and drift.
   const bounce = Math.sin(time * 26) * (player.speed / MAX_SPEED) * 3;
-  const pw = 372 + (player.boost > 0 ? 24 : 0);
+  const pw = 302 + (player.boost > 0 ? 20 : 0);
+  if (player.boost > 0 || player.drifting) { // speed lines sell the pace
+    c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 3; c.beginPath();
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + time * 0.7, r0 = 330 + (i % 3) * 60;
+      c.moveTo(W / 2 + Math.cos(a) * r0, H * 0.55 + Math.sin(a) * r0 * 0.55);
+      c.lineTo(W / 2 + Math.cos(a) * (r0 + 90), H * 0.55 + Math.sin(a) * (r0 + 90) * 0.55);
+    }
+    c.stroke();
+  }
+  if (player.drifting) { // drift sparks off the rear wheels, tier-coloured
+    const col = ['#3b82f6', '#f97316', '#ff2e97'][Math.min(2, player.driftTier)] || '#22d3ee';
+    c.fillStyle = col;
+    for (let i = 0; i < 26; i++) {
+      const side = i % 2 ? 1 : -1, t = ((i * 37 + time * 260) % 100) / 100;
+      c.globalAlpha = 1 - t;
+      c.beginPath(); c.arc(W / 2 + side * (pw * 0.34 + t * 150), H - 40 - t * 60 + (i % 5) * 7,
+        5 - t * 3.4, 0, 7); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
   if (player.boost > 0 || player.driftBoost > 0) {
     for (const side of [-1, 1]) {
       const fx = W / 2 + side * pw * 0.3, fy = H - 46 + bounce;
@@ -249,10 +291,31 @@ export function drawHud(c, race, time) {
   panel(c, W - 212, H - 212, 190, 190, 16);
   text(c, race.track.def.name.toUpperCase(), W - 117, H - 184, 14, '#ffd166', 'center');
   const cx = W - 117, cy = H - 108, rx = 66, ry = 56;
-  c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 7; c.beginPath();
-  c.ellipse(cx, cy, rx, ry, 0, 0, 7); c.stroke();
-  const dot = (dist, col, r) => { const a = (dist / race.track.length) * Math.PI * 2 - Math.PI / 2;
-    c.fillStyle = col; c.beginPath(); c.arc(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, r, 0, 7); c.fill(); };
+  // Minimap traces the track's real curve profile, not a generic oval:
+  // heading integrates each segment's curve, then the loop is normalised.
+  if (!race.track.mapPts) {
+    let hx = 0, hy = 0, ang = -Math.PI / 2; const pts = [];
+    const segs = race.track.segments, step = Math.max(1, Math.floor(segs.length / 90));
+    for (let i = 0; i < segs.length; i += step) {
+      pts.push([hx, hy]); ang += segs[i].curve * 0.0042 * step;
+      hx += Math.cos(ang) * step; hy += Math.sin(ang) * step;
+    }
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const sc = Math.min(rx * 2 / (Math.max(...xs) - Math.min(...xs) + 1),
+      ry * 2 / (Math.max(...ys) - Math.min(...ys) + 1));
+    race.track.mapPts = pts.map((p) => [(p[0] - mx) * sc, (p[1] - my) * sc]);
+  }
+  const pts = race.track.mapPts;
+  c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 6; c.lineJoin = 'round'; c.beginPath();
+  pts.forEach((p, i) => i ? c.lineTo(cx + p[0], cy + p[1]) : c.moveTo(cx + p[0], cy + p[1]));
+  c.closePath(); c.stroke();
+  const dot = (dist, col, r) => {
+    const f = (((dist % race.track.length) + race.track.length) % race.track.length)
+      / race.track.length * pts.length;
+    const a = pts[Math.floor(f) % pts.length], b = pts[(Math.floor(f) + 1) % pts.length], t = f % 1;
+    c.fillStyle = col; c.beginPath();
+    c.arc(cx + a[0] + (b[0] - a[0]) * t, cy + a[1] + (b[1] - a[1]) * t, r, 0, 7); c.fill(); };
   race.rivals.forEach((r) => dot(r.dist, '#ff8c42', 4));
   dot(p.dist, '#22d3ee', 7);
   if (race.message && time < race.messageUntil) {

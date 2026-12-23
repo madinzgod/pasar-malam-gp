@@ -34,7 +34,7 @@ export const TRACKS = CUPS.flatMap((cup, ci) => cup.tracks.map((name, ti) => ({
 })));
 export const GP_POINTS = [15, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 export const THEMES = {
-  pasar: { sky: '#0b2a3d', road: ['#3a3f52', '#343a4e'], rumble: ['#e33e5a', '#f5f0e6'], lane: '#ffd166',
+  pasar: { sky: '#0b2a3d', road: ['#3a3f52', '#343a4e'], rumble: ['#a62642', '#cfc8b8'], lane: '#ffd166',
            ground: ['#2b3049', '#252a42'], fog: 'rgba(11,42,61,', plate: 'assets/track-pasar.jpg', wet: 0.85, decor: 'lantern' },
   sawah: { sky: '#f7b267', road: ['#4a4a55', '#44444f'], rumble: ['#2e933c', '#f5f0e6'], lane: '#ffffff',
            ground: ['#47854c', '#3f7a44'], fog: 'rgba(247,178,103,', plate: 'assets/track-sawah.jpg', wet: 0, decor: 'palm' },

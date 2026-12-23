@@ -36,7 +36,7 @@ function fullPlate(c, key) {
 export function drawTitle(c, ui, time) {
   fullPlate(c, 'key');
   text(c, 'PASAR MALAM', W / 2, 118, 92, '#ffd166', 'center', 900);
-  text(c, 'G P', W / 2, 196, 92, '#ff2e97', 'center', 900);
+  text(c, '— GP —', W / 2, 196, 84, '#ff2e97', 'center', 900);
   text(c, 'Odong-odong kart racing through the Indonesian night market', W / 2, 238, 27, '#e8f4ff', 'center', 600);
   panel(c, W / 2 - 470, 258, 940, 56, 28);
   text(c, '4 CUPS · 16 TRACKS · 12 RACERS · 10 ITEMS · 3 LAPS · DRIFT BOOST', W / 2, 295, 27, '#fff', 'center', 900);
