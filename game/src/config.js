@@ -35,13 +35,13 @@ export const TRACKS = CUPS.flatMap((cup, ci) => cup.tracks.map((name, ti) => ({
 export const GP_POINTS = [15, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 export const THEMES = {
   pasar: { sky: '#0b2a3d', road: ['#3a3f52', '#343a4e'], rumble: ['#a62642', '#cfc8b8'], lane: '#ffd166',
-           ground: ['#2b3049', '#252a42'], fog: 'rgba(11,42,61,', plate: 'assets/track-pasar.jpg', wet: 0.85, decor: 'lantern' },
+           ground: ['#2b3049', '#252a42'], fog: 'rgba(11,42,61,', plate: 'assets/track-pasar.jpg', wet: 0.85, groundAlpha: 0.62, decor: 'lantern' },
   sawah: { sky: '#f7b267', road: ['#4a4a55', '#44444f'], rumble: ['#2e933c', '#f5f0e6'], lane: '#ffffff',
-           ground: ['#47854c', '#3f7a44'], fog: 'rgba(247,178,103,', plate: 'assets/track-sawah.jpg', wet: 0, decor: 'palm' },
+           ground: ['#47854c', '#3f7a44'], fog: 'rgba(247,178,103,', plate: 'assets/track-sawah.jpg', wet: 0, groundAlpha: 0.34, decor: 'palm' },
   kota:  { sky: '#3d2b52', road: ['#3c3c48', '#363642'], rumble: ['#f4845f', '#f5f0e6'], lane: '#ffe66d',
-           ground: ['#4a3b5c', '#433654'], fog: 'rgba(61,43,82,', plate: 'assets/track-pasar.jpg', wet: 0.4, decor: 'stall' },
+           ground: ['#4a3b5c', '#433654'], fog: 'rgba(61,43,82,', plate: 'assets/track-pasar.jpg', wet: 0.4, groundAlpha: 0.55, decor: 'stall' },
   neon:  { sky: '#12082e', road: ['#2c2c44', '#26263c'], rumble: ['#ff2e97', '#22d3ee'], lane: '#22d3ee',
-           ground: ['#1b103f', '#170d36'], fog: 'rgba(18,8,46,', plate: 'assets/track-pasar.jpg', wet: 1, decor: 'neon' },
+           ground: ['#1b103f', '#170d36'], fog: 'rgba(18,8,46,', plate: 'assets/track-pasar.jpg', wet: 1, groundAlpha: 0.7, decor: 'neon' },
 };
 export const W = 1280, H = 720;
 // Big PLAY button on the title screen, centred in the gap between the

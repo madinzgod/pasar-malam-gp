@@ -26,7 +26,7 @@ function segment(c, x, y, w, x2, y2, w2, theme, color, startLine, shortcut) {
   const r1 = w / 15, r2 = w2 / 15, l1 = Math.min(w / 32, w * 0.013), l2 = Math.min(w2 / 32, w2 * 0.013);
   // Shoulders are translucent so the painted market/terraces show through
   // at the sides instead of a flat slab swallowing the lower half.
-  c.globalAlpha = 0.62; c.fillStyle = theme.ground[color]; c.fillRect(0, y2, W, y - y2);
+  c.globalAlpha = theme.groundAlpha ?? 0.62; c.fillStyle = theme.ground[color]; c.fillRect(0, y2, W, y - y2);
   c.globalAlpha = 1;
   poly(c, x - w - r1, y, x - w, y, x2 - w2, y2, x2 - w2 - r2, y2, theme.rumble[color]);
   poly(c, x + w + r1, y, x + w, y, x2 + w2, y2, x2 + w2 + r2, y2, theme.rumble[color]);

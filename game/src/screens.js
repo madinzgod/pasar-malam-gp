@@ -101,11 +101,11 @@ export function drawSelect(c, ui) {
   text(c, ui.mode === 0 ? 'CHOOSE YOUR CUP' : 'CHOOSE YOUR TRACK', W / 2, 74, 52, '#ffd166', 'center', 900);
   CUPS.forEach((cup, ci) => {
     const x = 34 + ci * 312;
-    panel(c, x, 104, 292, 470);
+    panel(c, x, 100, 292, 448);
     text(c, cup.name.toUpperCase(), x + 146, 146, 23, '#ff2e97', 'center', 900);
     text(c, cup.weather, x + 146, 176, 18, '#8fb8d8', 'center', 600);
     cup.tracks.forEach((name, ti) => {
-      const idx = ci * 4 + ti, y = 196 + ti * 92, sel = ui.trackIndex === idx;
+      const idx = ci * 4 + ti, y = 188 + ti * 88, sel = ui.trackIndex === idx;
       const locked = ci === 3 && !ui.unlocked;
       if (sel) { c.fillStyle = 'rgba(255,209,102,0.28)';
         rr(c, x + 12, y, 268, 80, 14); c.fill();
@@ -115,14 +115,14 @@ export function drawSelect(c, ui) {
     });
   });
   const r = RACERS[ui.racer];
-  panel(c, 34, 592, 760, 104);
-  text(c, `${r.name} · ${r.kart}`, 58, 636, 28, '#ffd166');
-  text(c, `Speed ${r.speed}/10 · Accel ${r.accel}/10 · Grip ${r.grip}/10 — ${r.blurb}`, 58, 672, 19, '#e8f4ff', 'left', 600);
-  panel(c, 818, 592, 428, 104);
-  text(c, 'ITEMS ON TRACK', 842, 630, 19, '#ff2e97');
+  panel(c, 34, 560, 760, 104);
+  text(c, `${r.name} · ${r.kart}`, 58, 604, 28, '#ffd166');
+  text(c, `Speed ${r.speed}/10 · Accel ${r.accel}/10 · Grip ${r.grip}/10 — ${r.blurb}`, 58, 640, 19, '#e8f4ff', 'left', 600);
+  panel(c, 818, 560, 428, 104);
+  text(c, 'ITEMS ON TRACK', 842, 598, 19, '#ff2e97');
   c.font = '30px system-ui'; c.textAlign = 'left';
-  c.fillText(ITEMS.map((i) => i.icon).join(' '), 842, 676);
-  text(c, 'CLICK a track or press ENTER — to the grid', W / 2, H - 8, 20, '#fff', 'center');
+  c.fillText(ITEMS.map((i) => i.icon).join(' '), 842, 644);
+  text(c, 'CLICK a track or press ENTER — to the grid', W / 2, H - 18, 20, '#fff', 'center');
 }
 export function drawCountdown(c, race) {
   const n = Math.ceil(race.countdown);

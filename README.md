@@ -20,6 +20,10 @@ over the finish line. Race before the lanterns go out.
 - **Drift boost** in three tiers (blue → orange → magenta), slipstream
   slingshots, a glowing alley shortcut on every track, wet-weather grip,
   minimap, standings, and a checkered finish you can cross first.
+- **Judge-readable race view** — translucent shoulders over the painted
+  market/terraces, neon edge glow, wet lantern reflections, checkered
+  paint on the asphalt, tier-coloured drift sparks, speed lines, and a
+  minimap that traces each track's real curve profile.
 - **Modes** — Grand Prix points (15-12-10-…-1), Time Trial against your
   stored ghost lap, and Versus. Progress and best laps persist locally.
 
